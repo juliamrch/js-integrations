@@ -1,70 +1,145 @@
-# Getting Started with Create React App
+# Headless CreativeEngine Tutorial
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+This repository demonstrates how to run the IMG.LY CreativeEngine in headless mode inside a React app. The guide below walks you through recreating the setup from scratch so you can adapt it to your own project.
 
-## Available Scripts
+## Prerequisites
 
-In the project directory, you can run:
+- Node.js 18 or newer
+- npm 9+ (bundled with Node 18)
+- A valid CreativeEngine license key (replace the one in the sample)
 
-### `npm start`
+## 1. Create a React app
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+```bash
+# JavaScript template
+npx create-react-app headless-demo
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+# or TypeScript template
+npx create-react-app headless-demo --template typescript
+```
 
-### `npm test`
+Change into the project directory:
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+```bash
+cd headless-demo
+```
 
-### `npm run build`
+## 2. Add the headless CreativeEngine code
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+1. Replace the contents of `src/App.(js|tsx)` with the component shown below.
+2. The component imports the CreativeEngine directly from the CDN and executes the headless export inside a `useEffect` hook, disposing the engine on unmount to avoid resource leaks.
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+```tsx
+import { useEffect, useState } from 'react';
+import './App.css';
+import CreativeEngine from 'https://cdn.img.ly/packages/imgly/cesdk-engine/1.43.0/index.js';
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+const config = {
+  license: 'YOUR_LICENSE_KEY',
+  baseURL: 'https://cdn.img.ly/packages/imgly/cesdk-engine/1.43.0/assets',
+  headless: true
+};
 
-### `npm run eject`
+function App() {
+  const [status, setStatus] = useState('Initializing headless CreativeEngine…');
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+  useEffect(() => {
+    let engineInstance;
+    let cancelled = false;
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+    async function createDesign() {
+      try {
+        engineInstance = await CreativeEngine.init(config);
+        if (cancelled) {
+          engineInstance.dispose();
+          return;
+        }
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+        const scene = engineInstance.scene.create();
+        const page = engineInstance.block.create('page');
+        engineInstance.block.setWidth(page, 800);
+        engineInstance.block.setHeight(page, 600);
+        engineInstance.block.appendChild(scene, page);
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+        const imageBlock = engineInstance.block.create('graphic');
+        engineInstance.block.setShape(imageBlock, engineInstance.block.createShape('rect'));
+        const imageFill = engineInstance.block.createFill('image');
+        engineInstance.block.setString(
+          imageFill,
+          'fill/image/imageFileURI',
+          'https://img.ly/static/ubq_samples/sample_1.jpg'
+        );
+        engineInstance.block.setFill(imageBlock, imageFill);
+        engineInstance.block.setFloat(imageBlock, 'position/x', 100);
+        engineInstance.block.setFloat(imageBlock, 'position/y', 100);
+        engineInstance.block.setWidth(imageBlock, 300);
+        engineInstance.block.setHeight(imageBlock, 300);
+        engineInstance.block.appendChild(page, imageBlock);
 
-## Learn More
+        const textBlock = engineInstance.block.create('text');
+        engineInstance.block.setString(textBlock, 'text/text', 'Hello from Headless Mode!');
+        engineInstance.block.setFloat(textBlock, 'position/x', 100);
+        engineInstance.block.setFloat(textBlock, 'position/y', 450);
+        engineInstance.block.appendChild(page, textBlock);
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+        const blob = await engineInstance.block.export(page, 'image/png');
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'headless-output.png';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+        setStatus('Export complete. Check your downloads for headless-output.png.');
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        setStatus(`Engine failed: ${message}`);
+      }
+    }
 
-### Code Splitting
+    createDesign();
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
+    return () => {
+      cancelled = true;
+      if (engineInstance) {
+        engineInstance.dispose();
+      }
+    };
+  }, []);
 
-### Analyzing the Bundle Size
+  return (
+    <main>
+      <h1>Headless CreativeEngine Tutorial</h1>
+      <p>{status}</p>
+    </main>
+  );
+}
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
+export default App;
+```
 
-### Making a Progressive Web App
+> Tip: keep the component UI minimal, because the export runs automatically
+> when the component mounts. For custom workflows, you might trigger the export
+> from a button click instead.
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
+## 3. Style the walkthrough (optional)
 
-### Advanced Configuration
+Update `src/App.css` to match the look-and-feel you prefer. The sample project uses a centered layout with a status panel so the runtime output is easy to read.
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
+## 4. Start the development server
 
-### Deployment
+```bash
+npm start
+```
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
+Visit [http://localhost:3000](http://localhost:3000) and your browser will download `headless-output.png` once the engine finishes rendering.
 
-### `npm run build` fails to minify
+## Troubleshooting
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+- **License errors**: double-check the CreativeEngine license key in `config.license`.
+- **CORS/network issues**: ensure the CDN asset URLs are reachable from your environment.
+- **Multiple downloads**: the effect runs on every mount. If you do not want automatic exports, guard the effect behind user interaction.
+
+Happy building!
