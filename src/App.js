@@ -1,7 +1,7 @@
-import Headless from './components/Headless.js';
+import Insert from './components/Insert.js';
 
 function App() {
-  return <Headless />;
+  return <Insert />;
 }
 
 export default App;

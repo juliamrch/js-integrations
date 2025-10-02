@@ -70,3 +70,51 @@
     monospace;
   font-size: 0.95em;
 }
+
+.App-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 2rem;
+}
+
+.App-actions button {
+  background: #2563eb;
+  color: #f8fafc;
+  border: none;
+  border-radius: 8px;
+  padding: 0.6rem 1.4rem;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.App-actions button:hover:not(:disabled) {
+  background: #1d4ed8;
+  transform: translateY(-1px);
+}
+
+.App-actions button:disabled {
+  background: #475569;
+  cursor: not-allowed;
+}
+
+.App-preview {
+  margin-top: 2rem;
+  background: rgba(30, 41, 59, 0.8);
+  border-radius: 12px;
+  padding: 1.5rem;
+  text-align: center;
+}
+
+.App-preview h2 {
+  margin: 0 0 1rem;
+  font-size: 1.5rem;
+}
+
+.App-preview img {
+  max-width: 100%;
+  border-radius: 10px;
+  box-shadow: 0 12px 24px rgba(15, 23, 42, 0.45);
+}
