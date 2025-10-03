@@ -17,8 +17,6 @@ const config = {
 };
 
 const IMAGE_URL = 'https://img.ly/static/ubq_samples/sample_1.jpg';
-const CROP_RECT = { x: 100, y: 50, width: 300, height: 300 };
-
 const steps = [
   'Initialize CreativeEngine at the top of your React application.',
   'Create a scene and a page to host your elements.',
@@ -89,6 +87,10 @@ function Insert() {
     }
 
     const offset = insertIndexRef.current * 40;
+    const targetRatio = 4 / 5;
+    const portraitWidth = 540;
+    const portraitHeight = portraitWidth / targetRatio;
+
     const imageBlock = engine.block.create('graphic');
     engine.block.setShape(imageBlock, engine.block.createShape('rect'));
     const imageFill = engine.block.createFill('image');
@@ -96,20 +98,33 @@ function Insert() {
     engine.block.setFill(imageBlock, imageFill);
     engine.block.setFloat(imageBlock, 'position/x', 120 + offset);
     engine.block.setFloat(imageBlock, 'position/y', 140 + offset);
-    engine.block.setWidth(imageBlock, 360);
-    engine.block.setHeight(imageBlock, 360);
+    engine.block.setWidth(imageBlock, portraitWidth);
+    engine.block.setHeight(imageBlock, portraitHeight);
     engine.block.appendChild(page, imageBlock);
 
     const imageNodes = engine.block.findByKind('image');
-    const latestImageNode = imageNodes[imageNodes.length - 1];
-    if (latestImageNode) {
+    const block = imageNodes[imageNodes.length - 1];
+    if (block) {
+      const instagramRatio = 4 / 5;
       try {
-        engine.block.setFloat(latestImageNode, 'crop/x', CROP_RECT.x);
-        engine.block.setFloat(latestImageNode, 'crop/y', CROP_RECT.y);
-        engine.block.setFloat(latestImageNode, 'crop/width', CROP_RECT.width);
-        engine.block.setFloat(latestImageNode, 'crop/height', CROP_RECT.height);
+        const originalWidth = engine.block.getFloat(block, 'crop/width');
+        const originalHeight = engine.block.getFloat(block, 'crop/height');
+        if (Number.isFinite(originalWidth) && Number.isFinite(originalHeight)) {
+          let newWidth = originalWidth;
+          let newHeight = newWidth / instagramRatio;
+          if (newHeight > originalHeight) {
+            newHeight = originalHeight;
+            newWidth = newHeight * instagramRatio;
+          }
+          const offsetX = (originalWidth - newWidth) / 2;
+          const offsetY = (originalHeight - newHeight) / 2;
+          engine.block.setFloat(block, 'crop/x', offsetX);
+          engine.block.setFloat(block, 'crop/y', offsetY);
+          engine.block.setFloat(block, 'crop/width', newWidth);
+          engine.block.setFloat(block, 'crop/height', newHeight);
+        }
       } catch (error) {
-        console.warn('Could not apply crop to image block:', error);
+        console.warn('Could not apply Instagram crop:', error);
       }
     }
 
