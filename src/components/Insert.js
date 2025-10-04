@@ -11,7 +11,7 @@ function loadCreativeEngine() {
 }
 
 const config = {
-  license: 'YOUR_LICENSE_KEY',
+  license: '2DioKIdlbreg8B0Vu1VB6WwzVgshRoAVaAWTvgls2vCR_9tHkx4kZDEmH7ShB_fm',
   baseURL: 'https://cdn.img.ly/packages/imgly/cesdk-engine/1.60.0/assets',
   headless: true
 };
@@ -28,11 +28,13 @@ function Insert() {
   const [status, setStatus] = useState('Initializing CreativeEngine...');
   const [isReady, setIsReady] = useState(false);
   const [previewURL, setPreviewURL] = useState(null);
+  const [textValue, setTextValue] = useState('');
   const engineRef = useRef(null);
   const pageRef = useRef(null);
   const insertIndexRef = useRef(0);
   const previewURLRef = useRef(null);
   const latestImageBlockRef = useRef(null);
+  const flipStateRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -76,6 +78,7 @@ function Insert() {
       }
       pageRef.current = null;
       latestImageBlockRef.current = null;
+      flipStateRef.current = false;
     };
   }, []);
 
@@ -87,10 +90,6 @@ function Insert() {
     }
 
     const offset = insertIndexRef.current * 40;
-    const targetRatio = 4 / 5;
-    const portraitWidth = 540;
-    const portraitHeight = portraitWidth / targetRatio;
-
     const imageBlock = engine.block.create('graphic');
     engine.block.setShape(imageBlock, engine.block.createShape('rect'));
     const imageFill = engine.block.createFill('image');
@@ -98,40 +97,118 @@ function Insert() {
     engine.block.setFill(imageBlock, imageFill);
     engine.block.setFloat(imageBlock, 'position/x', 120 + offset);
     engine.block.setFloat(imageBlock, 'position/y', 140 + offset);
-    engine.block.setWidth(imageBlock, portraitWidth);
-    engine.block.setHeight(imageBlock, portraitHeight);
+    engine.block.setWidth(imageBlock, 360);
+    engine.block.setHeight(imageBlock, 360);
     engine.block.appendChild(page, imageBlock);
 
     const imageNodes = engine.block.findByKind('image');
-    const block = imageNodes[imageNodes.length - 1];
-    if (block) {
-      const instagramRatio = 4 / 5;
+    insertIndexRef.current += 1;
+    if (imageNodes.length > 0) {
+      const block = imageNodes[imageNodes.length - 1];
       try {
-        const originalWidth = engine.block.getFloat(block, 'crop/width');
-        const originalHeight = engine.block.getFloat(block, 'crop/height');
-        if (Number.isFinite(originalWidth) && Number.isFinite(originalHeight)) {
-          let newWidth = originalWidth;
-          let newHeight = newWidth / instagramRatio;
-          if (newHeight > originalHeight) {
-            newHeight = originalHeight;
-            newWidth = newHeight * instagramRatio;
-          }
-          const offsetX = (originalWidth - newWidth) / 2;
-          const offsetY = (originalHeight - newHeight) / 2;
-          engine.block.setFloat(block, 'crop/x', offsetX);
-          engine.block.setFloat(block, 'crop/y', offsetY);
-          engine.block.setFloat(block, 'crop/width', newWidth);
-          engine.block.setFloat(block, 'crop/height', newHeight);
-        }
+        engine.block.setFloat(block, 'crop/x', 50);
+        engine.block.setFloat(block, 'crop/y', 50);
+        engine.block.setFloat(block, 'crop/width', 200);
+        engine.block.setFloat(block, 'crop/height', 200);
       } catch (error) {
-        console.warn('Could not apply Instagram crop:', error);
+        console.warn('Could not apply crop demo:', error);
       }
     }
 
     latestImageBlockRef.current = imageBlock;
-    insertIndexRef.current += 1;
-    setStatus('Cropped image inserted. Export it to download.');
+    flipStateRef.current = false;
+    try {
+      engine.block.setBool(imageBlock, 'flip/horizontal', false);
+    } catch (error) {
+      console.warn('Could not reset flip state:', error);
+    }
+    setStatus('Cropped image inserted. Use rotate/flip controls or export the result.');
   }, []);
+
+  const handleTextChange = useCallback((event) => {
+    setTextValue(event.target.value);
+  }, []);
+
+  const resolveLatestGraphic = useCallback(() => {
+    const engine = engineRef.current;
+    if (!engine) {
+      return null;
+    }
+    let block = latestImageBlockRef.current;
+    if (block) {
+      return block;
+    }
+    const graphicNodes = engine.block.findByKind('graphic');
+    if (graphicNodes.length > 0) {
+      block = graphicNodes[graphicNodes.length - 1];
+    } else {
+      const imageNodes = engine.block.findByKind('image');
+      block = imageNodes[imageNodes.length - 1];
+    }
+    if (block && block !== latestImageBlockRef.current) {
+      flipStateRef.current = false;
+    }
+    latestImageBlockRef.current = block ?? null;
+    return block ?? null;
+  }, []);
+
+  const rotateImage = useCallback(() => {
+    const engine = engineRef.current;
+    if (!engine) {
+      return;
+    }
+    const block = resolveLatestGraphic();
+    if (!block) {
+      setStatus('Insert an image before rotating it.');
+      return;
+    }
+    try {
+      const increment = Math.PI / 2;
+      const currentRotation = engine.block.getFloat(block, 'rotation');
+      const nextRotation = Number.isFinite(currentRotation)
+        ? currentRotation + increment
+        : increment;
+      engine.block.setFloat(block, 'rotation', nextRotation);
+
+      try {
+        const currentCropRotation = engine.block.getFloat(block, 'crop/rotation');
+        const nextCropRotation = Number.isFinite(currentCropRotation)
+          ? currentCropRotation + increment
+          : increment;
+        engine.block.setFloat(block, 'crop/rotation', nextCropRotation);
+      } catch (cropError) {
+        console.warn('Unable to rotate crop region:', cropError);
+      }
+      setStatus('Image rotated by 90° increments.');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setStatus(`Rotation failed: ${message}`);
+    }
+  }, [resolveLatestGraphic]);
+
+  const flipImage = useCallback(() => {
+    const engine = engineRef.current;
+    if (!engine) {
+      return;
+    }
+    const block = resolveLatestGraphic();
+    if (!block) {
+      setStatus('Insert an image before flipping it.');
+      return;
+    }
+    try {
+      if (block !== latestImageBlockRef.current) {
+        flipStateRef.current = false;
+        latestImageBlockRef.current = block;
+      }
+      flipStateRef.current = !flipStateRef.current;
+      engine.block.setBool(block, 'flip/horizontal', flipStateRef.current);
+      setStatus('Image flipped horizontally.');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setStatus(`Flip failed: ${message}`);
+    }
+  }, [resolveLatestGraphic]);
 
   const insertText = useCallback(() => {
     const engine = engineRef.current;
@@ -141,7 +218,8 @@ function Insert() {
     }
 
     const textBlock = engine.block.create('text');
-    engine.block.setString(textBlock, 'text/text', 'Titre insere automatiquement');
+    const content = textValue.trim() || 'Generated text';
+    engine.block.setString(textBlock, 'text/text', content);
     engine.block.setFloat(textBlock, 'position/x', 160);
     engine.block.setFloat(textBlock, 'position/y', 540);
     engine.block.setFloat(textBlock, 'text/fontSize', 72);
@@ -172,8 +250,8 @@ function Insert() {
 
     engine.block.appendChild(page, textBlock);
 
-    setStatus('Text added to the scene.');
-  }, []);
+    setStatus(`Text added to the scene: "${content}".`);
+  }, [textValue]);
 
   const exportScene = useCallback(async () => {
     const engine = engineRef.current;
@@ -183,9 +261,7 @@ function Insert() {
     }
 
     if (!latestImageBlock) {
-      const graphicNodes = engine.block.findByKind('graphic');
-      latestImageBlock = graphicNodes[graphicNodes.length - 1];
-      latestImageBlockRef.current = latestImageBlock ?? null;
+      latestImageBlock = resolveLatestGraphic();
     }
 
     if (!latestImageBlock) {
@@ -208,7 +284,7 @@ function Insert() {
       const message = error instanceof Error ? error.message : String(error);
       setStatus(`Export failed: ${message}`);
     }
-  }, []);
+  }, [resolveLatestGraphic]);
 
   const downloadPreview = useCallback(() => {
     if (!previewURLRef.current) {
@@ -240,9 +316,26 @@ function Insert() {
           <h2>Original image</h2>
           <img src={IMAGE_URL} alt="Uncropped original image" />
         </section>
+        <div className="App-input">
+          <label htmlFor="insert-text-input">Text to insert</label>
+          <input
+            id="insert-text-input"
+            type="text"
+            value={textValue}
+            onChange={handleTextChange}
+            placeholder="Type the text you want to add"
+            disabled={!isReady}
+          />
+        </div>
         <div className="App-actions">
           <button onClick={insertImage} disabled={!isReady}>
             Insert image
+          </button>
+          <button onClick={rotateImage} disabled={!isReady}>
+            Rotate 90°
+          </button>
+          <button onClick={flipImage} disabled={!isReady}>
+            Flip horizontally
           </button>
           <button onClick={insertText} disabled={!isReady}>
             Insert text
